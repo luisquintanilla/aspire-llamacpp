@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UserSecretsId>e6ec0671-dcdf-4349-a636-2f614216606e</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\CommunityToolkit.Aspire.Hosting.LlamaCpp\CommunityToolkit.Aspire.Hosting.LlamaCpp.csproj" IsAspireProjectResource="false" />
+    <!-- Build the client alongside the AppHost; it's started with AddDotnetProject. -->
+    <ProjectReference Include="..\Minimal.Client\Minimal.Client.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting.AppHost" />
+    <PackageReference Include="Aspire.Hosting.Dotnet" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CommunityToolkit.Aspire.Hosting.LlamaCpp\CommunityToolkit.Aspire.Hosting.LlamaCpp.csproj" />
+  </ItemGroup>
+
+</Project>

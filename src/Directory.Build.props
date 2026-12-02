@@ -1,0 +1,16 @@
+<Project>
+  <Import Project="..\Directory.Build.props" />
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <DebugType>embedded</DebugType>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591;CS1573;CS1712</WarningsAsErrors>
+    <EnableAspireIntegrationAnalyzers Condition="$([System.String]::Copy('$(MSBuildProjectName)').StartsWith('CommunityToolkit.Aspire.Hosting.'))">true</EnableAspireIntegrationAnalyzers>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/luisquintanilla/aspire-llamacpp</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" Condition="Exists('README.md')" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <Description>An Aspire hosting integration for llama.cpp (llama-server in router mode): container and local executable servers with model child resources.</Description>
+    <PackageTags>aspire integration communitytoolkit hosting llama.cpp llamacpp gguf ai llm</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="CommunityToolkit.Aspire.Hosting.LlamaCpp.Tests" />
+  </ItemGroup>
+
+</Project>
