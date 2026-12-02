@@ -2,6 +2,8 @@
 
 [![ci](https://github.com/luisquintanilla/aspire-llamacpp/actions/workflows/ci.yml/badge.svg)](https://github.com/luisquintanilla/aspire-llamacpp/actions/workflows/ci.yml)
 
+> Proposal: [CommunityToolkit/Aspire#2741](https://github.com/CommunityToolkit/Aspire/issues/2741)
+
 A prototype of [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server` in router mode) as an
 [Aspire](https://aspire.dev) hosting and client integration, built to be proposed to
 [CommunityToolkit/Aspire](https://github.com/CommunityToolkit/Aspire).
