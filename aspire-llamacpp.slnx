@@ -1,0 +1,20 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/CommunityToolkit.Aspire.Hosting.LlamaCpp/CommunityToolkit.Aspire.Hosting.LlamaCpp.csproj" />
+    <Project Path="src/CommunityToolkit.Aspire.LlamaCpp/CommunityToolkit.Aspire.LlamaCpp.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CommunityToolkit.Aspire.Hosting.LlamaCpp.Tests/CommunityToolkit.Aspire.Hosting.LlamaCpp.Tests.csproj" />
+    <Project Path="tests/CommunityToolkit.Aspire.LlamaCpp.Tests/CommunityToolkit.Aspire.LlamaCpp.Tests.csproj" />
+    <Project Path="tests/CommunityToolkit.Aspire.Hosting.LlamaCpp.EndToEndTests/CommunityToolkit.Aspire.Hosting.LlamaCpp.EndToEndTests.csproj" />
+  </Folder>
+  <Folder Name="/samples/Minimal/">
+    <Project Path="samples/Minimal/Minimal.AppHost/Minimal.AppHost.csproj" />
+    <Project Path="samples/Minimal/Minimal.Client/Minimal.Client.csproj" />
+  </Folder>
+  <Folder Name="/samples/AIChatWeb/">
+    <Project Path="samples/AIChatWeb/AIChatWeb.AppHost/AIChatWeb.AppHost.csproj" />
+    <Project Path="samples/AIChatWeb/AIChatWeb.ServiceDefaults/AIChatWeb.ServiceDefaults.csproj" />
+    <Project Path="samples/AIChatWeb/AIChatWeb.Web/AIChatWeb.Web.csproj" />
+  </Folder>
+</Solution>
