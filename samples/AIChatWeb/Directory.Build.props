@@ -1,0 +1,3 @@
+<Project>
+  <!-- Isolates the template sample from the repository's build settings (central package management, warnings as errors). -->
+</Project>
