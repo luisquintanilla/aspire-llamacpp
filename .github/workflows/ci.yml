@@ -35,16 +35,9 @@ jobs:
 
       # Real CPU inference: ghcr.io/ggml-org/llama.cpp:server-b<N> with tiny public GGUFs. No secrets or HF token.
       - name: End-to-end tests (Docker, CPU)
-        run: dotnet test --project tests/CommunityToolkit.Aspire.Hosting.LlamaCpp.EndToEndTests -c Release --no-build --report-trx --results-directory e2e-results
+        run: dotnet test --project tests/CommunityToolkit.Aspire.Hosting.LlamaCpp.EndToEndTests -c Release --no-build
 
       - name: Container logs on failure
         if: failure()
         run: |
           for c in $(docker ps -aq); do echo "::group::$(docker inspect -f '{{.Name}} {{.Config.Image}}' $c)"; docker logs --tail 200 $c 2>&1; echo "::endgroup::"; done
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: e2e-results
-          path: e2e-results/
-          if-no-files-found: ignore
