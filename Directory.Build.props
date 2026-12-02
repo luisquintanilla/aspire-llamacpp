@@ -1,0 +1,25 @@
+<Project>
+  <!-- Mirrors CommunityToolkit/Aspire conventions so src/ lifts verbatim into the toolkit. -->
+  <PropertyGroup>
+    <DefaultTargetFramework>net10.0</DefaultTargetFramework>
+    <TargetFramework>$(DefaultTargetFramework)</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+    <AspireMajorVersion>17</AspireMajorVersion>
+    <AspireVersion>$(AspireMajorVersion).0.0</AspireVersion>
+    <DotNetExtensionsVersion>10.0.15</DotNetExtensionsVersion>
+    <MEAIVersion>11.0.1</MEAIVersion>
+    <IsPackable>false</IsPackable>
+
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+    <SharedDir>$(RepoRoot)src\Shared</SharedDir>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Work around the missing in-proc RID selection task in the current .NET 10 SDKs (same as CommunityToolkit/Aspire). -->
+    <_AspireUseSdkPickBestRid>false</_AspireUseSdkPickBestRid>
+  </PropertyGroup>
+</Project>

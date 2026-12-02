@@ -1,0 +1,33 @@
+name: spikes
+
+# Container spikes for llama.cpp router mode. Results are published to the job summary
+# and uploaded as an artifact; docs/spikes.md records the outcome of the latest run.
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: llama.cpp server image
+        default: ghcr.io/ggml-org/llama.cpp:server-b12921
+  push:
+    paths:
+      - scripts/spikes/**
+      - .github/workflows/spikes.yml
+
+permissions:
+  contents: read
+
+jobs:
+  router:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run spikes
+        env:
+          LLAMA_IMAGE: ${{ inputs.image || 'ghcr.io/ggml-org/llama.cpp:server-b12921' }}
+        run: bash scripts/spikes/run-spikes.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: spike-logs
+          path: spike-logs/

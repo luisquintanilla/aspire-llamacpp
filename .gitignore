@@ -1,0 +1,15 @@
+bin/
+obj/
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.aspire/
+.env
+.env.*
+TestResults/
+artifacts/
+*.binlog
+nuget.config.local
+spike-logs/
