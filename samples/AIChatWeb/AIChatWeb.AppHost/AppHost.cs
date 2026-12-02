@@ -1,9 +1,9 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var ollama = builder.AddOllama("ollama")
+var llamacpp = builder.AddLlamaCpp("llamacpp")
     .WithDataVolume();
-var chat = ollama.AddModel("chat", "llama3.2");
-var embeddings = ollama.AddModel("embeddings", "all-minilm");
+var chat = llamacpp.AddModel("chat", "bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M");
+var embeddings = llamacpp.AddEmbeddingModel("embeddings", "second-state/All-MiniLM-L6-v2-Embedding-GGUF:Q8_0");
 
 var markitdown = builder.AddContainer("markitdown", "mcp/markitdown")
     .WithArgs("--http", "--host", "0.0.0.0", "--port", "3001")

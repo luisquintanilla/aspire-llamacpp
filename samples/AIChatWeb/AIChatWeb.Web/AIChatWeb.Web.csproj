@@ -8,8 +8,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Aspire.OllamaSharp" Version="13.0.0-beta.444" />
-    <PackageReference Include="OllamaSharp" Version="5.4.12" />
     <PackageReference Include="Microsoft.Extensions.AI" Version="11.0.1" />
     <PackageReference Include="Microsoft.Extensions.DataIngestion" Version="11.0.1-preview.1.26570.2" />
     <PackageReference Include="Microsoft.Extensions.DataIngestion.Markdig" Version="11.0.1-preview.1.26570.2" />
@@ -21,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AIChatWeb.ServiceDefaults\AIChatWeb.ServiceDefaults.csproj" />
+    <ProjectReference Include="..\..\..\src\CommunityToolkit.Aspire.LlamaCpp\CommunityToolkit.Aspire.LlamaCpp.csproj" />
   </ItemGroup>
 
 </Project>

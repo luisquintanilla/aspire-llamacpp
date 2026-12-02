@@ -7,12 +7,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.AddServiceDefaults();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
 
-builder.AddOllamaApiClient("chat")
+builder.AddLlamaCppClient("chat")
     .AddChatClient()
     .UseFunctionInvocation()
     .UseOpenTelemetry(configure: c =>
         c.EnableSensitiveData = builder.Environment.IsDevelopment());
-builder.AddOllamaApiClient("embeddings")
+builder.AddLlamaCppClient("embeddings")
     .AddEmbeddingGenerator();
 
 var vectorStorePath = Path.Combine(AppContext.BaseDirectory, "vector-store.db");
