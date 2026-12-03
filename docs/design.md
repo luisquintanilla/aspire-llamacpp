@@ -108,7 +108,7 @@ It creates an `OpenAIClient` with base address `{Endpoint}/v1` and registers an 
 | Model health | `/api/tags` + pull | `/v1/models` | `/models` status (loading, downloading, failed) |
 | CPU | yes | no (GPU) | yes |
 | GPU API | `WithGPUSupport(Nvidia\|AMD)` | `WithGPUSupport()` | `WithGPUSupport(Cuda\|Cuda13\|Rocm\|Vulkan\|Intel)` |
-| Native host process | no | no | `AddLlamaCppLocal` (Metal, Vulkan, CUDA) |
+| Native host process | no | no | `AddLlamaCppLocal` (`llama-server` or llama.app `llama serve`) |
 | Client | OllamaSharp | OpenAI | OpenAI |
 
 ## Publish

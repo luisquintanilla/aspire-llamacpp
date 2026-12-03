@@ -23,9 +23,10 @@ These spikes check the llama.cpp facts the integration relies on. Results come f
 | S4b | Two servers sharing one empty cache volume | ✅ No conflicts (tiny models). |
 | S5 | API key coverage | ✅ Everything except `/health` needs the key. |
 | S6 | Management endpoints | ⚠️ They can't be disabled. |
-| S7 | Native `llama-server` on Windows or macOS (`AddLlamaCppLocal`) | ⏭️ Not run. |
+| S7 | Native server on Windows or macOS (`AddLlamaCppLocal`) | 🟡 Windows CPU via the llama.app `llama` CLI (S10). macOS and native `llama-server` not run. |
 | S8 | GPU images (CUDA, ROCm, Vulkan, Intel) | ⏭️ Not run. |
 | S9 | Azure Container Apps with serverless GPU | ⏭️ Not run. |
+| S10 | llama.app (`llama serve`) on Windows as an `AddLlamaCppLocal` source | ✅ Same flags and router API. `AddLlamaCppLocal` falls back to it. Attach mode not recommended. |
 
 ## S0: immutable tag
 
@@ -144,8 +145,85 @@ was not tested.
 
 ## Not run
 
-- **S7** (`AddLlamaCppLocal` on Windows and macOS): needs a native `llama-server` install. The executable resource
-  is covered by unit tests only.
+- **S7** (`AddLlamaCppLocal`): run on Windows CPU through the llama.app CLI only (S10). macOS (Metal) and a
+  standalone `llama-server` install were not run.
 - **S8** (GPU): there are no GPU runners. The tag mapping and the `--gpus all`, `/dev/dri` and `/dev/kfd` runtime
   args are covered by unit tests only.
 - **S9** (ACA serverless GPU): costs money and needs a subscription. It is documented as guidance only.
+
+## S10: llama.app on Windows
+
+[llama.app](https://llama.app) ([ggml-org/Llama-Windows](https://github.com/ggml-org/Llama-Windows)) ships a single
+`llama.exe` CLI (`llama serve`, `llama cli`, `llama download`, `llama update`). The MSIX tray app runs `llama serve` on
+`localhost:9931`. Run locally on Windows 11 x64, CPU only (AVX-512, no CUDA toolkit), not in CI.
+
+**Install.** `irm https://llama.app/install.ps1 | iex` probes CUDA, ROCm, Vulkan and then CPU, downloads the matching
+build from the `ggml-org/install.sh` Hugging Face bucket, and moves it to `%LOCALAPPDATA%\Microsoft\WindowsApps\llama.exe`.
+That directory is user-scoped and already on `PATH`, so no admin rights or PATH changes are needed. The result here was
+`version: 1.1.0-dev (build 12826, commit 8e23278c7)`, CPU variant. There's no `llama-server.exe`; only `llama.exe`.
+The tray app (`HuggingFaceInc.LlamaApp` 0.14.1.0) was already installed on this machine and was left untouched.
+
+**Flags.** `llama serve --help` accepts everything `AddLlamaCppLocal` generates: `--host`, `--port`, `--models-preset`,
+`--api-key`, `--no-ui`, `--models-max`, plus the `LLAMA_ARG_*` and `LLAMA_API_KEY` environment variables. The only
+difference is the default port (9931 instead of 8080), which doesn't matter because the integration always passes `--port`.
+
+**Router behavior.** Run manually with the S3 preset (chat and embeddings), `--api-key` and `--no-ui`:
+
+| Check | Result |
+|---|---|
+| `GET /health` during load | 200 immediately (liveness only, same as S1/S2). |
+| `GET /models` | `loading`, then both models `loaded` about 2.7 s after start, including the first download. |
+| Auth | `/models` 401 without the key, `/health` 200. Same as S5. |
+| Chat and embeddings | Both work. Embeddings have 384 dimensions. |
+| `POST /models/unload`, `/models/load` | `{"success":true}`; status moves `loaded` → `unloaded` → `loaded`. |
+| `GET /` with `--no-ui` | 404. |
+
+Each model runs as a child `llama.exe serve --host 127.0.0.1 --port <random> --alias <name> ...`, the same as
+`llama-server` children.
+
+**`AddLlamaCppLocal` resolution (API change).** The command is resolved when the app starts:
+1. `WithExecutablePath(path)`. If its file name is `llama` (or `llama.exe`), `serve` is prepended.
+2. `llama-server` from `PATH`.
+3. `llama` from `PATH`, run as `llama serve`.
+4. Otherwise `llama-server` (fails to start, as before).
+
+Unit tests cover the order, the `PATH`/`PATHEXT` lookup and the `serve` argument. The end-to-end test now has a
+`local` case that runs the Minimal sample with `--LlamaCpp:Local=true`. On this machine, with only `llama.exe`
+installed, it passed: the router started as `llama serve`, both models became Healthy, and the client project
+completed one chat request and one embedding request. The case is skipped when neither command is on `PATH`, so CI
+skips it. The container case passed in the same run, on Docker Desktop 29.10.1 (WSL2) with `server-b12921`.
+
+**Bug found and fixed.** Before this run, `AddLlamaCppLocal` model resources stayed `Not Started` forever, so
+`WaitFor(model)` hung. Aspire's `ApplicationOrchestrator` only propagates state to child resources when the parent is a
+**container**. Model resources of a local server now copy their parent's state themselves.
+
+**Cache.** Since ggml-org/llama.cpp#20775 (March 2026; the pinned container includes it), `-hf` downloads use the
+standard Hugging Face hub cache (`models--<org>--<repo>/blobs|snapshots|refs`). The directory is chosen in this order:
+`LLAMA_CACHE`, `HF_HUB_CACHE`, `HUGGINGFACE_HUB_CACHE`, `HF_HOME/hub`, `XDG_CACHE_HOME/huggingface/hub`, then
+`~/.cache/huggingface/hub`. The old `~/.cache/llama.cpp` default no longer applies. It affects the integration as follows:
+- **Container:** no change. `LLAMA_CACHE=/models` is set explicitly, so `WithDataVolume` keeps working, with the hub
+  layout inside the volume (S4).
+- **Local:** `LLAMA_CACHE` isn't set, so models go to `~/.cache/huggingface/hub`. That cache is shared with llama.app,
+  `llama download`, other llama.cpp tools and Python `huggingface_hub`. After the local E2E, SmolLM2 and MiniLM sat next to
+  models the tray app had downloaded earlier.
+- **Side effect:** the router lists **every** model it finds in the hub cache in `/models` (as `unloaded`), not only
+  the preset models. Here that included four of the tray app's models. They aren't loaded and don't count toward
+  `--models-max`, and the model health check only looks up its own alias. `--help` has no flag to turn this off.
+
+**Attach to a running llama.app (Foundry Local analog). Recorded, not implemented.** The tray instance on this
+machine was probed read-only. It runs `llama serve --host 127.0.0.1 --port 9931 --models-dir ~\.llama\models
+--models-preset ~\.llama\model-context-presets.ini`, and its `/models` lists the user's own models. Risks of attaching
+to it:
+- **No lifecycle ownership:** Aspire can't start, stop or restart it. The user can quit the tray app at any time.
+- **No configuration ownership:** its models, aliases and presets belong to the user. Our `AddModel` presets can't
+  be applied, so the model would have to call `/models/load` at runtime, and the user can unload or change models
+  from the tray UI.
+- **LRU eviction:** with `--models-max`, loading our model can evict the user's models, and theirs can evict ours.
+- **No API key:** `/models` and `/v1/*` answered 200 without a key, and CORS reflected an arbitrary `Origin`. Any local
+  process or web page can drive it. Aspire can't add a key.
+- **Fixed shared port:** 9931 is a single global instance. Two AppHosts, or an AppHost and the user, share one router.
+
+Recommendation: keep `AddLlamaCppLocal` owning its own `llama serve` process on a random port (implemented above). It
+reuses the llama.app binary and the shared HF cache, so there's no second download, without those risks. If attach
+is wanted later, it fits better as a connection-string-only resource (`AddConnectionString`, or an
+`AddLlamaCppExternal(url)` with no `AddModel` presets), not as a mode of `AddLlamaCppLocal`.

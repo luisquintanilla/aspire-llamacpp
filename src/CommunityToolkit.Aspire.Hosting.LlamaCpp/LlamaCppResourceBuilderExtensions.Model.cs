@@ -2,6 +2,7 @@ using Aspire.Hosting.ApplicationModel;
 using CommunityToolkit.Aspire.Hosting.LlamaCpp;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 
 namespace Aspire.Hosting;
 
@@ -216,6 +217,17 @@ public static partial class LlamaCppResourceBuilderExtensions
         var modelResource = new LlamaCppModelResource(name, model, source, builder.Resource);
         state.Models.Add(modelResource);
 
+        // Aspire only propagates parent state to child resources of containers, so mirror it for the local executable.
+        if (builder.Resource is LlamaCppExecutableResource)
+        {
+            builder.ApplicationBuilder.Eventing.Subscribe<InitializeResourceEvent>(modelResource, (@event, cancellationToken) =>
+            {
+                var stopping = @event.Services.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping;
+                _ = MirrorParentStateAsync(modelResource, @event.Notifications, stopping);
+                return Task.CompletedTask;
+            });
+        }
+
         var healthCheckKey = $"{name}_llamacpp_model_check";
         builder.ApplicationBuilder.Services.AddHealthChecks()
             .Add(new HealthCheckRegistration(healthCheckKey, _ => new LlamaCppModelHealthCheck(modelResource), failureStatus: default, tags: default));
@@ -225,6 +237,31 @@ public static partial class LlamaCppResourceBuilderExtensions
             .WithHealthCheck(healthCheckKey)
             .WithModelCommand("load-model", "Load model", "Load the model into the llama.cpp router.", "ArrowUpload", LlamaCppRouterClient.LoadAsync)
             .WithModelCommand("unload-model", "Unload model", "Unload the model to free memory. It's loaded again on the next request.", "ArrowDownload", LlamaCppRouterClient.UnloadAsync);
+    }
+
+    private static async Task MirrorParentStateAsync(LlamaCppModelResource model, ResourceNotificationService notifications, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await foreach (var update in notifications.WatchAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!ReferenceEquals(update.Resource, model.Parent))
+                {
+                    continue;
+                }
+
+                var parent = update.Snapshot;
+                await notifications.PublishUpdateAsync(model, s => s with
+                {
+                    State = parent.State,
+                    StartTimeStamp = parent.StartTimeStamp,
+                    StopTimeStamp = parent.StopTimeStamp,
+                }).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private static IResourceBuilder<LlamaCppModelResource> WithModelCommand(

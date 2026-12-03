@@ -8,20 +8,29 @@ using System.Text.Json;
 namespace CommunityToolkit.Aspire.Hosting.LlamaCpp.EndToEndTests;
 
 /// <summary>
-/// Runs the Minimal sample against the real CPU llama.cpp container with tiny GGUF models.
-/// Requires Docker; skipped when it isn't available.
+/// Runs the Minimal sample with tiny GGUF models against the real CPU llama.cpp container (requires Docker), or against
+/// a native server (requires <c>llama-server</c> or the llama.app <c>llama</c> CLI on PATH). Skipped when unavailable.
 /// </summary>
 public class MinimalAppHostTests
 {
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromMinutes(15);
 
-    [Fact]
-    public async Task RouterServesChatAndEmbeddingModelsToReferencingProject()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RouterServesChatAndEmbeddingModelsToReferencingProject(bool local)
     {
-        Assert.SkipUnless(IsDockerAvailable(), "Docker is required for end-to-end tests.");
+        if (local)
+        {
+            Assert.SkipUnless(IsOnPath("llama-server") || IsOnPath("llama"), "llama-server or the llama CLI must be on PATH for the local end-to-end test.");
+        }
+        else
+        {
+            Assert.SkipUnless(IsDockerAvailable(), "Docker is required for end-to-end tests.");
+        }
 
         var cancellationToken = TestContext.Current.CancellationToken;
-        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Minimal_AppHost>(cancellationToken);
+        var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Minimal_AppHost>([$"--LlamaCpp:Local={local}"], cancellationToken);
         await using var app = await appHost.BuildAsync(cancellationToken);
         var notifications = app.Services.GetRequiredService<ResourceNotificationService>();
 
@@ -58,6 +67,13 @@ public class MinimalAppHostTests
         embeddingResponse.EnsureSuccessStatusCode();
         using var embedding = JsonDocument.Parse(await embeddingResponse.Content.ReadAsStringAsync(cancellationToken));
         Assert.Equal(384, embedding.RootElement.GetProperty("data")[0].GetProperty("embedding").GetArrayLength());
+    }
+
+    private static bool IsOnPath(string name)
+    {
+        var extensions = OperatingSystem.IsWindows() ? (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE").Split(';') : [""];
+        return (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            .Any(dir => extensions.Any(ext => File.Exists(Path.Combine(dir, name + ext))));
     }
 
     private static bool IsDockerAvailable()

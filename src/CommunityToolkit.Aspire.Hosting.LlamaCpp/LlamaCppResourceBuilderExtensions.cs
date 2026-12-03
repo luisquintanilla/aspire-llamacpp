@@ -81,13 +81,15 @@ public static partial class LlamaCppResourceBuilderExtensions
     /// <returns>A reference to the <see cref="IResourceBuilder{T}"/>.</returns>
     /// <remarks>
     /// <para>
-    /// <c>llama-server</c> must be on <c>PATH</c> (for example installed with <c>brew install llama.cpp</c> or
-    /// <c>winget install llama.cpp</c>), or set with <see cref="WithExecutablePath"/>. The native build selects its own
-    /// GPU backend (Metal, CUDA, Vulkan, ...), so there is no GPU configuration method.
+    /// The server is <c>llama-server</c> from <c>PATH</c> (for example installed with <c>brew install llama.cpp</c> or
+    /// <c>winget install llama.cpp</c>). If it isn't found, the <c>llama</c> CLI from <c>PATH</c> is used as <c>llama serve</c>
+    /// (installed by <a href="https://llama.app">llama.app</a>). Use <see cref="WithExecutablePath"/> to choose a specific binary.
+    /// The native build selects its own GPU backend (Metal, CUDA, Vulkan, ...), so there is no GPU configuration method.
     /// </para>
     /// <para>
-    /// Models downloaded from Hugging Face use llama.cpp's default cache (<c>LLAMA_CACHE</c>, otherwise <c>~/.cache/llama.cpp</c>),
-    /// so they're shared with other llama.cpp tools on the machine. The resource is excluded from the deployment manifest.
+    /// Models downloaded from Hugging Face use llama.cpp's default cache: <c>LLAMA_CACHE</c>, otherwise the standard Hugging Face
+    /// hub cache (<c>HF_HUB_CACHE</c>, <c>HF_HOME/hub</c>, or <c>~/.cache/huggingface/hub</c>). They're shared with llama.app,
+    /// other llama.cpp tools and <c>huggingface_hub</c> on the machine. The resource is excluded from the deployment manifest.
     /// </para>
     /// </remarks>
     [AspireExport]
@@ -100,7 +102,14 @@ public static partial class LlamaCppResourceBuilderExtensions
         var state = resource.State;
         string? presetPath = null;
 
-        return builder.AddResource(resource)
+        var resourceBuilder = builder.AddResource(resource);
+        builder.Eventing.Subscribe<BeforeStartEvent>((_, _) =>
+        {
+            ResolveExecutable(resourceBuilder, LlamaCppExecutableResolver.FindOnPath);
+            return Task.CompletedTask;
+        });
+
+        return resourceBuilder
             .WithIconName("BrainCircuit")
             .ExcludeFromManifest()
             .WithHttpEndpoint(port: port, name: LlamaCppExecutableResource.PrimaryEndpointName)
@@ -112,6 +121,11 @@ public static partial class LlamaCppResourceBuilderExtensions
                 presetPath ??= Path.Combine(Path.GetTempPath(), "aspire-llamacpp", $"{resource.Name}-{Guid.NewGuid():N}", LlamaCppPresetWriter.FileName);
                 Directory.CreateDirectory(Path.GetDirectoryName(presetPath)!);
                 File.WriteAllText(presetPath, preset);
+
+                if (resource.UseServeSubcommand)
+                {
+                    context.Args.Add(LlamaCppExecutableResolver.ServeSubcommand);
+                }
 
                 var endpoint = resource.PrimaryEndpoint;
                 context.Args.Add("--host");
@@ -126,10 +140,10 @@ public static partial class LlamaCppResourceBuilderExtensions
     }
 
     /// <summary>
-    /// Sets the path of the <c>llama-server</c> executable instead of resolving it from <c>PATH</c>.
+    /// Sets the path of the llama.cpp server executable instead of resolving it from <c>PATH</c>.
     /// </summary>
     /// <param name="builder">The <see cref="IResourceBuilder{T}"/>.</param>
-    /// <param name="path">The path to <c>llama-server</c>. Relative paths are resolved from the AppHost directory.</param>
+    /// <param name="path">The path to <c>llama-server</c>, or to the <c>llama</c> CLI (run as <c>llama serve</c>). Relative paths are resolved from the AppHost directory.</param>
     /// <returns>A reference to the <see cref="IResourceBuilder{T}"/>.</returns>
     [AspireExport("withLlamaCppExecutablePath", MethodName = "withExecutablePath")]
     public static IResourceBuilder<LlamaCppExecutableResource> WithExecutablePath(this IResourceBuilder<LlamaCppExecutableResource> builder, string path)
@@ -140,7 +154,16 @@ public static partial class LlamaCppResourceBuilderExtensions
         var command = path.Contains('/') || path.Contains('\\')
             ? Path.GetFullPath(path, builder.ApplicationBuilder.AppHostDirectory)
             : path;
+        builder.Resource.ExplicitCommand = command;
+        builder.Resource.UseServeSubcommand = LlamaCppExecutableResolver.IsLlamaCli(command);
         return builder.WithCommand(command);
+    }
+
+    internal static void ResolveExecutable(IResourceBuilder<LlamaCppExecutableResource> builder, Func<string, string?> findOnPath)
+    {
+        var (command, useServe) = LlamaCppExecutableResolver.Resolve(builder.Resource.ExplicitCommand, findOnPath);
+        builder.Resource.UseServeSubcommand = useServe;
+        builder.WithCommand(command);
     }
 
     /// <summary>

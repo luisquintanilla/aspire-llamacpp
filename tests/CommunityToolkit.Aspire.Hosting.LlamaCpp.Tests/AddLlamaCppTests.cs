@@ -420,6 +420,71 @@ public class AddLlamaCppTests
         Assert.Equal(Path.GetFullPath(Path.Combine("tools", "llama-server"), builder.AppHostDirectory), llama.Resource.Command);
     }
 
+    [Theory]
+    [InlineData(null, new[] { "llama-server", "llama" }, "llama-server", false)]
+    [InlineData(null, new[] { "llama" }, "llama", true)]
+    [InlineData(null, new string[0], "llama-server", false)]
+    [InlineData("custom-server", new[] { "llama-server", "llama" }, "custom-server", false)]
+    [InlineData("tools/llama.exe", new[] { "llama-server" }, "tools/llama.exe", true)]
+    public void ResolverPrefersExplicitThenLlamaServerThenLlamaCli(string? explicitCommand, string[] onPath, string expectedCommand, bool expectedServe)
+    {
+        var (command, useServe) = LlamaCppExecutableResolver.Resolve(explicitCommand, name => onPath.Contains(name) ? name : null);
+
+        Assert.Equal(expectedCommand, command);
+        Assert.Equal(expectedServe, useServe);
+    }
+
+    [Fact]
+    public void FindOnPathHonorsPathOrderAndExtensions()
+    {
+        var root = Directory.CreateTempSubdirectory("llamacpp-path-").FullName;
+        try
+        {
+            var first = Directory.CreateDirectory(Path.Combine(root, "a")).FullName;
+            var second = Directory.CreateDirectory(Path.Combine(root, "b")).FullName;
+            File.WriteAllText(Path.Combine(second, "llama.exe"), "");
+            File.WriteAllText(Path.Combine(first, "llama"), "");
+            var path = string.Join(Path.PathSeparator, Path.Combine(root, "missing"), first, second);
+
+            Assert.Equal(Path.Combine(second, "llama.exe"), LlamaCppExecutableResolver.FindOnPath("llama", path, ".com;.exe"));
+            Assert.Equal(Path.Combine(first, "llama"), LlamaCppExecutableResolver.FindOnPath("llama", path, null));
+            Assert.Null(LlamaCppExecutableResolver.FindOnPath("llama-server", path, ".exe"));
+            Assert.Null(LlamaCppExecutableResolver.FindOnPath("llama", null, null));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task LocalServerFallsBackToLlamaServeWhenOnlyLlamaCliIsOnPath()
+    {
+        var builder = DistributedApplication.CreateBuilder();
+        var llama = builder.AddLlamaCppLocal("llamacpp").WithTestEndpoint(27011);
+        llama.AddModel("chat", ChatRepo);
+
+        LlamaCppResourceBuilderExtensions.ResolveExecutable(llama, name => name == "llama" ? name : null);
+        var args = await TestHelpers.GetArgumentsAsync(llama.Resource);
+
+        Assert.Equal("llama", llama.Resource.Command);
+        Assert.Equal(["serve", "--host", "localhost", "--port", "27011", "--models-preset"], args.Take(6));
+    }
+
+    [Fact]
+    public async Task ExplicitExecutablePathSkipsLlamaCliFallback()
+    {
+        var builder = DistributedApplication.CreateBuilder();
+        var llama = builder.AddLlamaCppLocal("llamacpp").WithTestEndpoint(27012).WithExecutablePath(Path.Combine("bin", "llama-server"));
+        llama.AddModel("chat", ChatRepo);
+
+        LlamaCppResourceBuilderExtensions.ResolveExecutable(llama, name => name == "llama" ? name : null);
+        var args = await TestHelpers.GetArgumentsAsync(llama.Resource);
+
+        Assert.Equal(Path.GetFullPath(Path.Combine("bin", "llama-server"), builder.AppHostDirectory), llama.Resource.Command);
+        Assert.Equal("--host", args[0]);
+    }
+
     [Fact]
     public void GenericSettersWorkOnLocalResource()
     {

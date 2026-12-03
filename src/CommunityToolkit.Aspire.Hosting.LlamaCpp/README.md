@@ -64,12 +64,16 @@ per-model options. Use `WithServerOption(key, value)` for options that apply to 
 ### Native executable
 
 ```csharp
-var llama = builder.AddLlamaCppLocal("llama");   // runs llama-server from PATH (brew/winget install llama.cpp)
+var llama = builder.AddLlamaCppLocal("llama");   // llama-server, or llama.app's `llama serve`, from PATH
 var chat = llama.AddModel("chat", "…");
 ```
 
 - Use this for Metal on macOS, or for a native CUDA or Vulkan build.
-- `WithExecutablePath(path)` overrides the `PATH` lookup.
+- The command is resolved at startup: `WithExecutablePath(path)`, then `llama-server` on `PATH`
+  (`brew`/`winget install llama.cpp`), then `llama` on `PATH` run as `llama serve`
+  ([llama.app](https://llama.app) on Windows).
+- Models download to the Hugging Face hub cache (`~/.cache/huggingface/hub`, or `LLAMA_CACHE`/`HF_HOME` if set), so
+  they're shared with llama.app and other llama.cpp tools.
 - The executable resource is excluded from the publish manifest.
 
 ## Security

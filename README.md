@@ -12,7 +12,7 @@ A prototype of [llama.cpp](https://github.com/ggml-org/llama.cpp) (`llama-server
 
 | Package | Purpose |
 |---|---|
-| [`CommunityToolkit.Aspire.Hosting.LlamaCpp`](src/CommunityToolkit.Aspire.Hosting.LlamaCpp) | `AddLlamaCpp` (container), `AddLlamaCppLocal` (native `llama-server`), and `AddModel` / `AddEmbeddingModel` child resources |
+| [`CommunityToolkit.Aspire.Hosting.LlamaCpp`](src/CommunityToolkit.Aspire.Hosting.LlamaCpp) | `AddLlamaCpp` (container), `AddLlamaCppLocal` (native `llama-server` or llama.app's `llama serve`), and `AddModel` / `AddEmbeddingModel` child resources |
 | [`CommunityToolkit.Aspire.LlamaCpp`](src/CommunityToolkit.Aspire.LlamaCpp) | `AddLlamaCppClient(...).AddChatClient()` / `.AddEmbeddingGenerator()` (Microsoft.Extensions.AI) |
 
 ## Quickstart (CPU, Docker)
@@ -77,12 +77,16 @@ builder.AddLlamaCpp("llamacpp")
 `WithGPUSupport` switches to the matching pinned image (`server-cuda-b<build>`, …) and adds `--gpus all`, or the
 `/dev/kfd` and `/dev/dri` devices.
 
-## Native `llama-server` (Metal, Vulkan, CUDA builds)
+## Native `llama-server` or llama.app (Metal, Vulkan, CUDA builds)
 
 ```csharp
-var llama = builder.AddLlamaCppLocal("llamacpp");   // llama-server from PATH, or .WithExecutablePath(...)
+var llama = builder.AddLlamaCppLocal("llamacpp");   // llama-server, then llama.app's `llama serve`, from PATH
 var chat = llama.AddModel("chat", "bartowski/Llama-3.2-3B-Instruct-GGUF:Q4_K_M");
 ```
+
+On Windows, `irm https://llama.app/install.ps1 | iex` installs the `llama` CLI, which is enough. To run the Minimal sample
+against it, use `dotnet run --project samples/Minimal/Minimal.AppHost -- --LlamaCpp:Local=true`. See
+[spike S10](docs/spikes.md#s10-llamaapp-on-windows).
 
 ## Security
 
